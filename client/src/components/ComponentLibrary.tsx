@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ interface ComponentLibraryProps {
 export function ComponentLibrary({ onSelectTemplate }: ComponentLibraryProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const [touchDragging, setTouchDragging] = useState<ComponentTemplate | null>(null);
 
   // Fetch templates from backend
   const { data: templates = [], isLoading } = useQuery<ComponentTemplate[]>({
@@ -104,6 +105,73 @@ export function ComponentLibrary({ onSelectTemplate }: ComponentLibraryProps) {
     e.dataTransfer.effectAllowed = "copy";
   };
 
+  const handleTouchStart = (e: React.TouchEvent, template: ComponentTemplate) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('button')) {
+      return;
+    }
+    
+    setTouchDragging(template);
+    const touch = e.touches[0];
+    const templateCard = target.closest('[data-testid^="component-template-"]') as HTMLElement;
+    if (!templateCard) return;
+    
+    const dragImage = templateCard.cloneNode(true) as HTMLElement;
+    dragImage.style.position = 'fixed';
+    dragImage.style.top = `${touch.clientY - 30}px`;
+    dragImage.style.left = `${touch.clientX - 30}px`;
+    dragImage.style.opacity = '0.8';
+    dragImage.style.pointerEvents = 'none';
+    dragImage.style.zIndex = '9999';
+    dragImage.id = 'touch-drag-preview';
+    document.body.appendChild(dragImage);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!touchDragging) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    const dragImage = document.getElementById('touch-drag-preview');
+    if (dragImage) {
+      dragImage.style.top = `${touch.clientY - 30}px`;
+      dragImage.style.left = `${touch.clientX - 30}px`;
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchDragging) return;
+    const touch = e.changedTouches[0];
+    const dragImage = document.getElementById('touch-drag-preview');
+    if (dragImage) {
+      dragImage.remove();
+    }
+    
+    const canvasElement = document.querySelector('[data-testid="canvas-workspace"]');
+    if (canvasElement) {
+      const rect = canvasElement.getBoundingClientRect();
+      if (
+        touch.clientX >= rect.left &&
+        touch.clientX <= rect.right &&
+        touch.clientY >= rect.top &&
+        touch.clientY <= rect.bottom
+      ) {
+        const handler = (window as any).__canvasTouchDropHandler;
+        if (handler) {
+          handler(touchDragging, touch.clientX, touch.clientY);
+        }
+      }
+    }
+    setTouchDragging(null);
+  };
+
+  const handleTouchCancel = () => {
+    const dragImage = document.getElementById('touch-drag-preview');
+    if (dragImage) {
+      dragImage.remove();
+    }
+    setTouchDragging(null);
+  };
+
   return (
     <div className="h-full flex flex-col p-4">
       <div className="flex items-center justify-between mb-4">
@@ -166,14 +234,19 @@ export function ComponentLibrary({ onSelectTemplate }: ComponentLibraryProps) {
                   key={template.id}
                   draggable
                   onDragStart={(e) => handleDragStart(e, template)}
-                  className="group relative rounded-lg border bg-card p-2 cursor-move hover-elevate transition-all"
+                  onTouchStart={(e) => handleTouchStart(e, template)}
+                  onTouchMove={handleTouchMove}
+                  onTouchEnd={handleTouchEnd}
+                  onTouchCancel={handleTouchCancel}
+                  className="group relative overflow-visible rounded-lg border bg-card p-2 cursor-move hover-elevate transition-all"
                   data-testid={`component-template-${template.id}`}
                 >
-                  <div className="aspect-square rounded-md bg-muted/30 mb-2 overflow-hidden flex items-center justify-center">
+                  <div className="aspect-square rounded-md bg-muted/30 mb-2 flex items-center justify-center">
                     <img
                       src={template.imageUrl}
                       alt={template.name}
-                      className="max-w-full max-h-full object-contain"
+                      className="max-w-full max-h-full object-contain pointer-events-none"
+                      draggable={false}
                     />
                   </div>
                   <p className="text-xs font-medium truncate" title={template.name}>

@@ -34,6 +34,11 @@ export default function DiagramMaker() {
     setComponents([...components, newComponent]);
   };
 
+  const handleTouchDrop = () => {
+    // This callback exists to trigger the useEffect in DiagramCanvas
+    // The actual touch drop handling is done via global handler
+  };
+
   const updateComponent = (id: string, updates: Partial<Component>) => {
     setComponents(components.map(c => c.id === id ? { ...c, ...updates } : c));
   };
@@ -91,6 +96,7 @@ export default function DiagramMaker() {
             onDeleteComponent={deleteComponent}
             onAddConnection={addConnection}
             onDeleteConnection={deleteConnection}
+            onTouchDropTemplate={handleTouchDrop}
             templates={templates}
           />
         </div>

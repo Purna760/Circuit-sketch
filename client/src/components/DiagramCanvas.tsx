@@ -15,6 +15,7 @@ interface DiagramCanvasProps {
   onDeleteComponent: (id: string) => void;
   onAddConnection: (connection: Connection) => void;
   onDeleteConnection: (id: string) => void;
+  onTouchDropTemplate?: (template: ComponentTemplate, clientX: number, clientY: number) => void;
 }
 
 export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
@@ -30,6 +31,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
       onDeleteComponent,
       onAddConnection,
       onDeleteConnection,
+      onTouchDropTemplate,
     },
     ref
   ) => {
@@ -43,6 +45,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
     const [drawingLine, setDrawingLine] = useState<{ fromX: number; fromY: number } | null>(null);
     const [currentMousePos, setCurrentMousePos] = useState({ x: 0, y: 0 });
     const canvasContainerRef = useRef<HTMLDivElement>(null);
+    const [lastTouchDistance, setLastTouchDistance] = useState<number | null>(null);
 
     const handleZoomIn = () => setZoom(Math.min(zoom + 0.1, 2));
     const handleZoomOut = () => setZoom(Math.max(zoom - 0.1, 0.5));
@@ -161,6 +164,133 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
       setDraggingComponent(null);
     };
 
+    const getTouchDistance = (touches: React.TouchList) => {
+      if (touches.length < 2) return null;
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.sqrt(dx * dx + dy * dy);
+    };
+
+    const handleTouchStart = (e: React.TouchEvent) => {
+      if (e.touches.length === 2) {
+        const distance = getTouchDistance(e.touches);
+        setLastTouchDistance(distance);
+        setIsPanning(false);
+        setDraggingComponent(null);
+        return;
+      }
+
+      if (e.touches.length === 1) {
+        const touch = e.touches[0];
+        const rect = canvasContainerRef.current?.getBoundingClientRect();
+        if (!rect) return;
+
+        const x = (touch.clientX - rect.left - pan.x) / zoom;
+        const y = (touch.clientY - rect.top - pan.y) / zoom;
+
+        if (currentTool === "draw") {
+          if (!drawingLine) {
+            setDrawingLine({ fromX: x, fromY: y });
+          } else {
+            const newConnection: Connection = {
+              id: `connection-${Date.now()}`,
+              fromX: drawingLine.fromX,
+              fromY: drawingLine.fromY,
+              toX: x,
+              toY: y,
+              color: selectedColor,
+            };
+            onAddConnection(newConnection);
+            setDrawingLine(null);
+          }
+          return;
+        }
+
+        const clickedComponent = components.findLast(
+          (comp) =>
+            x >= comp.x &&
+            x <= comp.x + comp.width &&
+            y >= comp.y &&
+            y <= comp.y + comp.height
+        );
+
+        if (clickedComponent) {
+          if (currentTool === "delete") {
+            onDeleteComponent(clickedComponent.id);
+          } else {
+            setDraggingComponent(clickedComponent.id);
+            setSelectedComponent(clickedComponent.id);
+            setDragOffset({
+              x: x - clickedComponent.x,
+              y: y - clickedComponent.y,
+            });
+          }
+        } else {
+          setSelectedComponent(null);
+          setIsPanning(true);
+          setPanStart({ x: touch.clientX - pan.x, y: touch.clientY - pan.y });
+        }
+
+        if (currentTool === "delete") {
+          const clickedConnection = connections.find((conn) => {
+            const distance = distanceToLine(x, y, conn.fromX, conn.fromY, conn.toX, conn.toY);
+            return distance < 10 / zoom;
+          });
+
+          if (clickedConnection) {
+            onDeleteConnection(clickedConnection.id);
+          }
+        }
+      }
+    };
+
+    const handleTouchMove = (e: React.TouchEvent) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const distance = getTouchDistance(e.touches);
+        if (distance && lastTouchDistance) {
+          const scale = distance / lastTouchDistance;
+          const newZoom = Math.max(0.5, Math.min(2, zoom * scale));
+          setZoom(newZoom);
+          setLastTouchDistance(distance);
+        }
+        return;
+      }
+
+      if (e.touches.length === 1) {
+        const touch = e.touches[0];
+        const rect = canvasContainerRef.current?.getBoundingClientRect();
+        if (!rect) return;
+
+        const x = (touch.clientX - rect.left - pan.x) / zoom;
+        const y = (touch.clientY - rect.top - pan.y) / zoom;
+        setCurrentMousePos({ x, y });
+
+        if (isPanning) {
+          e.preventDefault();
+          setPan({
+            x: touch.clientX - panStart.x,
+            y: touch.clientY - panStart.y,
+          });
+          return;
+        }
+
+        if (draggingComponent && currentTool === "select") {
+          e.preventDefault();
+          onUpdateComponent(draggingComponent, {
+            x: x - dragOffset.x,
+            y: y - dragOffset.y,
+          });
+        }
+      }
+    };
+
+    const handleTouchEnd = () => {
+      setIsPanning(false);
+      setDraggingComponent(null);
+      setLastTouchDistance(null);
+    };
+
     const distanceToLine = (
       px: number,
       py: number,
@@ -213,6 +343,26 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
       return () => window.removeEventListener("keydown", handleKeyDown);
     }, [selectedComponent, onDeleteComponent]);
 
+    useEffect(() => {
+      if (!onTouchDropTemplate) return;
+
+      const handleTouchDrop = (template: ComponentTemplate, clientX: number, clientY: number) => {
+        const rect = canvasContainerRef.current?.getBoundingClientRect();
+        if (!rect) return;
+
+        const x = (clientX - rect.left - pan.x) / zoom;
+        const y = (clientY - rect.top - pan.y) / zoom;
+
+        onAddComponent(template, x, y);
+      };
+
+      (window as any).__canvasTouchDropHandler = handleTouchDrop;
+      
+      return () => {
+        delete (window as any).__canvasTouchDropHandler;
+      };
+    }, [onTouchDropTemplate, onAddComponent, pan, zoom]);
+
     return (
       <div className="relative flex-1 bg-background overflow-hidden" ref={ref}>
         <div
@@ -229,6 +379,9 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
           data-testid="canvas-workspace"
         >
           <svg
