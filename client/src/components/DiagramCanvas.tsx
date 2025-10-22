@@ -385,10 +385,11 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
           data-testid="canvas-workspace"
         >
           <svg
-            className="absolute inset-0 pointer-events-none"
+            className="absolute inset-0"
             style={{
               width: "100%",
               height: "100%",
+              pointerEvents: currentTool === "draw" ? "auto" : "none",
             }}
           >
             {connections.map((conn) => (
@@ -401,7 +402,8 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                 stroke={conn.color}
                 strokeWidth={3 * zoom}
                 strokeLinecap="round"
-                className="pointer-events-auto cursor-pointer"
+                className={currentTool === "delete" ? "pointer-events-auto cursor-pointer" : ""}
+                style={{ pointerEvents: currentTool === "delete" ? "auto" : "none" }}
                 data-testid={`connection-${conn.id}`}
               />
             ))}
@@ -416,6 +418,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                 strokeWidth={3 * zoom}
                 strokeDasharray="5,5"
                 strokeLinecap="round"
+                style={{ pointerEvents: "none" }}
                 data-testid="line-preview"
               />
             )}
@@ -432,6 +435,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                 height: `${comp.height * zoom}px`,
                 transform: draggingComponent === comp.id ? "scale(1.05)" : "scale(1)",
                 transition: draggingComponent === comp.id ? "none" : "transform 0.1s",
+                pointerEvents: currentTool === "draw" ? "none" : "auto",
               }}
               className={`rounded-lg border-2 bg-card shadow-md overflow-hidden ${
                 selectedComponent === comp.id
@@ -446,6 +450,66 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                 className="w-full h-full object-contain p-2 pointer-events-none"
                 draggable={false}
               />
+              {selectedComponent === comp.id && currentTool === "select" && (
+                <>
+                  <div
+                    className="absolute top-0 right-0 w-4 h-4 bg-primary rounded-bl cursor-nwse-resize"
+                    style={{ transform: `scale(${1 / zoom})`, transformOrigin: "top right" }}
+                    onMouseDown={(e) => {
+                      e.stopPropagation();
+                      const startX = e.clientX;
+                      const startY = e.clientY;
+                      const startWidth = comp.width;
+                      const startHeight = comp.height;
+
+                      const handleMouseMove = (moveE: MouseEvent) => {
+                        const deltaX = (moveE.clientX - startX) / zoom;
+                        const deltaY = (moveE.clientY - startY) / zoom;
+                        const newWidth = Math.max(50, startWidth + deltaX);
+                        const newHeight = Math.max(50, startHeight + deltaY);
+                        onUpdateComponent(comp.id, { width: newWidth, height: newHeight });
+                      };
+
+                      const handleMouseUp = () => {
+                        document.removeEventListener("mousemove", handleMouseMove);
+                        document.removeEventListener("mouseup", handleMouseUp);
+                      };
+
+                      document.addEventListener("mousemove", handleMouseMove);
+                      document.addEventListener("mouseup", handleMouseUp);
+                    }}
+                    data-testid={`resize-handle-${comp.id}`}
+                  />
+                  <div
+                    className="absolute bottom-0 right-0 w-4 h-4 bg-primary rounded-tl cursor-nwse-resize"
+                    style={{ transform: `scale(${1 / zoom})`, transformOrigin: "bottom right" }}
+                    onMouseDown={(e) => {
+                      e.stopPropagation();
+                      const startX = e.clientX;
+                      const startY = e.clientY;
+                      const startWidth = comp.width;
+                      const startHeight = comp.height;
+
+                      const handleMouseMove = (moveE: MouseEvent) => {
+                        const deltaX = (moveE.clientX - startX) / zoom;
+                        const deltaY = (moveE.clientY - startY) / zoom;
+                        const newWidth = Math.max(50, startWidth + deltaX);
+                        const newHeight = Math.max(50, startHeight + deltaY);
+                        onUpdateComponent(comp.id, { width: newWidth, height: newHeight });
+                      };
+
+                      const handleMouseUp = () => {
+                        document.removeEventListener("mousemove", handleMouseMove);
+                        document.removeEventListener("mouseup", handleMouseUp);
+                      };
+
+                      document.addEventListener("mousemove", handleMouseMove);
+                      document.addEventListener("mouseup", handleMouseUp);
+                    }}
+                    data-testid={`resize-handle-bottom-${comp.id}`}
+                  />
+                </>
+              )}
             </div>
           ))}
         </div>
