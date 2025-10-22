@@ -40,6 +40,9 @@ export function DownloadDialog({ open, onOpenChange, canvasRef }: DownloadDialog
         scale: resolution[0],
         backgroundColor: transparentBg ? null : "#ffffff",
         logging: false,
+        useCORS: true,
+        allowTaint: true,
+        foreignObjectRendering: true,
       });
 
       canvas.toBlob((blob) => {
@@ -62,9 +65,10 @@ export function DownloadDialog({ open, onOpenChange, canvasRef }: DownloadDialog
         onOpenChange(false);
       }, `image/${format}`);
     } catch (error) {
+      console.error("Download error:", error);
       toast({
         title: "Download failed",
-        description: "Failed to generate diagram image",
+        description: error instanceof Error ? error.message : "Failed to generate diagram image",
         variant: "destructive",
       });
     } finally {
