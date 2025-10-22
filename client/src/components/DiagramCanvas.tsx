@@ -459,7 +459,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                   <>
                     <div
                       className="absolute top-0 right-0 w-4 h-4 bg-primary rounded-bl cursor-nwse-resize"
-                      style={{ transform: `rotate(${-rotation}deg) scale(${1 / zoom})`, transformOrigin: "top right" }}
+                      style={{ transform: `rotate(${-rotation}deg) scale(${1 / zoom})`, transformOrigin: "top right", pointerEvents: "auto" }}
                       onMouseDown={(e) => {
                         e.stopPropagation();
                         const startX = e.clientX;
@@ -487,7 +487,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                     />
                     <div
                       className="absolute bottom-0 right-0 w-4 h-4 bg-primary rounded-tl cursor-nwse-resize"
-                      style={{ transform: `rotate(${-rotation}deg) scale(${1 / zoom})`, transformOrigin: "bottom right" }}
+                      style={{ transform: `rotate(${-rotation}deg) scale(${1 / zoom})`, transformOrigin: "bottom right", pointerEvents: "auto" }}
                       onMouseDown={(e) => {
                         e.stopPropagation();
                         const startX = e.clientX;
@@ -513,40 +513,57 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                       }}
                       data-testid={`resize-handle-bottom-${comp.id}`}
                     />
-                    <div
-                      className="absolute top-1/2 left-0 flex gap-1"
-                      style={{
-                        transform: `translate(-100%, -50%) rotate(${-rotation}deg) scale(${1 / zoom})`,
-                        transformOrigin: "right center",
-                      }}
-                    >
-                      <Button
-                        variant="secondary"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onUpdateComponent(comp.id, { rotation: (rotation - 90) % 360 });
-                        }}
-                        data-testid={`button-rotate-ccw-${comp.id}`}
-                      >
-                        <RotateCcw className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onUpdateComponent(comp.id, { rotation: (rotation + 90) % 360 });
-                        }}
-                        data-testid={`button-rotate-cw-${comp.id}`}
-                      >
-                        <RotateCw className="h-4 w-4" />
-                      </Button>
-                    </div>
                   </>
                 )}
+              </div>
+            );
+          })}
+
+          {components.map((comp) => {
+            const rotation = comp.rotation || 0;
+            if (selectedComponent !== comp.id || currentTool !== "select") return null;
+            
+            const centerX = comp.x + comp.width / 2;
+            const centerY = comp.y + comp.height / 2;
+            const buttonOffsetX = -70 / zoom;
+            
+            return (
+              <div
+                key={`controls-${comp.id}`}
+                className="flex gap-1"
+                style={{
+                  position: "absolute",
+                  left: `${(centerX + buttonOffsetX) * zoom + pan.x}px`,
+                  top: `${centerY * zoom + pan.y}px`,
+                  transform: `translate(0, -50%) scale(${1 / zoom})`,
+                  transformOrigin: "left center",
+                  pointerEvents: "auto",
+                }}
+              >
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onUpdateComponent(comp.id, { rotation: (rotation - 90) % 360 });
+                  }}
+                  data-testid={`button-rotate-ccw-${comp.id}`}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onUpdateComponent(comp.id, { rotation: (rotation + 90) % 360 });
+                  }}
+                  data-testid={`button-rotate-cw-${comp.id}`}
+                >
+                  <RotateCw className="h-4 w-4" />
+                </Button>
               </div>
             );
           })}
