@@ -1,0 +1,335 @@
+import { forwardRef, useState, useRef, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Plus, Minus, Maximize2 } from "lucide-react";
+import type { Component, Connection, ComponentTemplate } from "@shared/schema";
+import type { Tool } from "@/pages/DiagramMaker";
+
+interface DiagramCanvasProps {
+  components: Component[];
+  connections: Connection[];
+  currentTool: Tool;
+  selectedColor: string;
+  templates: ComponentTemplate[];
+  onAddComponent: (template: ComponentTemplate, x: number, y: number) => void;
+  onUpdateComponent: (id: string, updates: Partial<Component>) => void;
+  onDeleteComponent: (id: string) => void;
+  onAddConnection: (connection: Connection) => void;
+  onDeleteConnection: (id: string) => void;
+}
+
+export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
+  (
+    {
+      components,
+      connections,
+      currentTool,
+      selectedColor,
+      templates,
+      onAddComponent,
+      onUpdateComponent,
+      onDeleteComponent,
+      onAddConnection,
+      onDeleteConnection,
+    },
+    ref
+  ) => {
+    const [zoom, setZoom] = useState(1);
+    const [pan, setPan] = useState({ x: 0, y: 0 });
+    const [isPanning, setIsPanning] = useState(false);
+    const [panStart, setPanStart] = useState({ x: 0, y: 0 });
+    const [draggingComponent, setDraggingComponent] = useState<string | null>(null);
+    const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+    const [selectedComponent, setSelectedComponent] = useState<string | null>(null);
+    const [drawingLine, setDrawingLine] = useState<{ fromX: number; fromY: number } | null>(null);
+    const [currentMousePos, setCurrentMousePos] = useState({ x: 0, y: 0 });
+    const canvasContainerRef = useRef<HTMLDivElement>(null);
+
+    const handleZoomIn = () => setZoom(Math.min(zoom + 0.1, 2));
+    const handleZoomOut = () => setZoom(Math.max(zoom - 0.1, 0.5));
+    const handleZoomReset = () => {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+    };
+
+    const handleDrop = (e: React.DragEvent) => {
+      e.preventDefault();
+      const data = e.dataTransfer.getData("application/json");
+      if (!data) return;
+
+      const template: ComponentTemplate = JSON.parse(data);
+      const rect = canvasContainerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+
+      const x = (e.clientX - rect.left - pan.x) / zoom;
+      const y = (e.clientY - rect.top - pan.y) / zoom;
+
+      onAddComponent(template, x, y);
+    };
+
+    const handleMouseDown = (e: React.MouseEvent) => {
+      if (e.button === 1 || (e.button === 0 && e.altKey)) {
+        setIsPanning(true);
+        setPanStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+        return;
+      }
+
+      const rect = canvasContainerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+
+      const x = (e.clientX - rect.left - pan.x) / zoom;
+      const y = (e.clientY - rect.top - pan.y) / zoom;
+
+      if (currentTool === "draw") {
+        if (!drawingLine) {
+          setDrawingLine({ fromX: x, fromY: y });
+        } else {
+          const newConnection: Connection = {
+            id: `connection-${Date.now()}`,
+            fromX: drawingLine.fromX,
+            fromY: drawingLine.fromY,
+            toX: x,
+            toY: y,
+            color: selectedColor,
+          };
+          onAddConnection(newConnection);
+          setDrawingLine(null);
+        }
+        return;
+      }
+
+      const clickedComponent = components.findLast(
+        (comp) =>
+          x >= comp.x &&
+          x <= comp.x + comp.width &&
+          y >= comp.y &&
+          y <= comp.y + comp.height
+      );
+
+      if (clickedComponent) {
+        if (currentTool === "delete") {
+          onDeleteComponent(clickedComponent.id);
+        } else {
+          setDraggingComponent(clickedComponent.id);
+          setSelectedComponent(clickedComponent.id);
+          setDragOffset({
+            x: x - clickedComponent.x,
+            y: y - clickedComponent.y,
+          });
+        }
+      } else {
+        setSelectedComponent(null);
+      }
+
+      if (currentTool === "delete") {
+        const clickedConnection = connections.find((conn) => {
+          const distance = distanceToLine(x, y, conn.fromX, conn.fromY, conn.toX, conn.toY);
+          return distance < 10 / zoom;
+        });
+
+        if (clickedConnection) {
+          onDeleteConnection(clickedConnection.id);
+        }
+      }
+    };
+
+    const handleMouseMove = (e: React.MouseEvent) => {
+      const rect = canvasContainerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+
+      const x = (e.clientX - rect.left - pan.x) / zoom;
+      const y = (e.clientY - rect.top - pan.y) / zoom;
+      setCurrentMousePos({ x, y });
+
+      if (isPanning) {
+        setPan({
+          x: e.clientX - panStart.x,
+          y: e.clientY - panStart.y,
+        });
+        return;
+      }
+
+      if (draggingComponent && currentTool === "select") {
+        onUpdateComponent(draggingComponent, {
+          x: x - dragOffset.x,
+          y: y - dragOffset.y,
+        });
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsPanning(false);
+      setDraggingComponent(null);
+    };
+
+    const distanceToLine = (
+      px: number,
+      py: number,
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number
+    ) => {
+      const A = px - x1;
+      const B = py - y1;
+      const C = x2 - x1;
+      const D = y2 - y1;
+
+      const dot = A * C + B * D;
+      const lenSq = C * C + D * D;
+      let param = -1;
+      if (lenSq !== 0) param = dot / lenSq;
+
+      let xx, yy;
+
+      if (param < 0) {
+        xx = x1;
+        yy = y1;
+      } else if (param > 1) {
+        xx = x2;
+        yy = y2;
+      } else {
+        xx = x1 + param * C;
+        yy = y1 + param * D;
+      }
+
+      const dx = px - xx;
+      const dy = py - yy;
+      return Math.sqrt(dx * dx + dy * dy);
+    };
+
+    useEffect(() => {
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          setDrawingLine(null);
+          setSelectedComponent(null);
+        }
+        if (e.key === "Delete" && selectedComponent) {
+          onDeleteComponent(selectedComponent);
+          setSelectedComponent(null);
+        }
+      };
+
+      window.addEventListener("keydown", handleKeyDown);
+      return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [selectedComponent, onDeleteComponent]);
+
+    return (
+      <div className="relative flex-1 bg-background overflow-hidden" ref={ref}>
+        <div
+          ref={canvasContainerRef}
+          className="h-full w-full cursor-crosshair"
+          style={{
+            backgroundImage: `radial-gradient(circle, hsl(var(--border)) 1px, transparent 1px)`,
+            backgroundSize: `${20 * zoom}px ${20 * zoom}px`,
+            backgroundPosition: `${pan.x}px ${pan.y}px`,
+          }}
+          onDrop={handleDrop}
+          onDragOver={(e) => e.preventDefault()}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          data-testid="canvas-workspace"
+        >
+          <svg
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              width: "100%",
+              height: "100%",
+            }}
+          >
+            {connections.map((conn) => (
+              <line
+                key={conn.id}
+                x1={conn.fromX * zoom + pan.x}
+                y1={conn.fromY * zoom + pan.y}
+                x2={conn.toX * zoom + pan.x}
+                y2={conn.toY * zoom + pan.y}
+                stroke={conn.color}
+                strokeWidth={3 * zoom}
+                strokeLinecap="round"
+                className="pointer-events-auto cursor-pointer"
+                data-testid={`connection-${conn.id}`}
+              />
+            ))}
+
+            {drawingLine && (
+              <line
+                x1={drawingLine.fromX * zoom + pan.x}
+                y1={drawingLine.fromY * zoom + pan.y}
+                x2={currentMousePos.x * zoom + pan.x}
+                y2={currentMousePos.y * zoom + pan.y}
+                stroke={selectedColor}
+                strokeWidth={3 * zoom}
+                strokeDasharray="5,5"
+                strokeLinecap="round"
+                data-testid="line-preview"
+              />
+            )}
+          </svg>
+
+          {components.map((comp) => (
+            <div
+              key={comp.id}
+              style={{
+                position: "absolute",
+                left: `${comp.x * zoom + pan.x}px`,
+                top: `${comp.y * zoom + pan.y}px`,
+                width: `${comp.width * zoom}px`,
+                height: `${comp.height * zoom}px`,
+                transform: draggingComponent === comp.id ? "scale(1.05)" : "scale(1)",
+                transition: draggingComponent === comp.id ? "none" : "transform 0.1s",
+              }}
+              className={`rounded-lg border-2 bg-card shadow-md overflow-hidden ${
+                selectedComponent === comp.id
+                  ? "border-primary ring-2 ring-primary"
+                  : "border-border"
+              } ${currentTool === "delete" ? "cursor-not-allowed" : "cursor-move"}`}
+              data-testid={`component-${comp.id}`}
+            >
+              <img
+                src={comp.imageUrl}
+                alt={comp.name}
+                className="w-full h-full object-contain p-2 pointer-events-none"
+                draggable={false}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="absolute bottom-4 right-4 flex flex-col gap-2">
+          <Button
+            variant="secondary"
+            size="icon"
+            onClick={handleZoomIn}
+            data-testid="button-zoom-in"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="secondary"
+            size="icon"
+            onClick={handleZoomReset}
+            data-testid="button-zoom-reset"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="secondary"
+            size="icon"
+            onClick={handleZoomOut}
+            data-testid="button-zoom-out"
+          >
+            <Minus className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <div className="absolute bottom-4 left-4 rounded-lg bg-card/90 backdrop-blur px-3 py-1.5 text-xs font-mono text-muted-foreground border">
+          {Math.round(currentMousePos.x)}, {Math.round(currentMousePos.y)} | {Math.round(zoom * 100)}%
+        </div>
+      </div>
+    );
+  }
+);
+
+DiagramCanvas.displayName = "DiagramCanvas";
