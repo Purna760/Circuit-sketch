@@ -130,15 +130,14 @@ export default function DiagramMaker() {
     }
     setComponents(components.filter(c => c.id !== id));
     setConnections(connections.filter(conn => {
-      const fromComp = components.find(c => 
-        Math.abs(c.x + c.width / 2 - conn.fromX) < 10 && 
-        Math.abs(c.y + c.height / 2 - conn.fromY) < 10
-      );
-      const toComp = components.find(c => 
-        Math.abs(c.x + c.width / 2 - conn.toX) < 10 && 
-        Math.abs(c.y + c.height / 2 - conn.toY) < 10
-      );
-      return fromComp?.id !== id && toComp?.id !== id;
+      for (const point of conn.points) {
+        const attachedComp = components.find(c => 
+          Math.abs(c.x + c.width / 2 - point.x) < 10 && 
+          Math.abs(c.y + c.height / 2 - point.y) < 10
+        );
+        if (attachedComp?.id === id) return false;
+      }
+      return true;
     }));
   };
 

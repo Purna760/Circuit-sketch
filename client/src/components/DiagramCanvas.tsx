@@ -1,7 +1,7 @@
 import { forwardRef, useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus, Minus, Maximize2, RotateCw, RotateCcw } from "lucide-react";
-import type { Component, Connection, ComponentTemplate } from "@shared/schema";
+import type { Component, Connection, ComponentTemplate, Point } from "@shared/schema";
 import type { Tool } from "@/pages/DiagramMaker";
 
 interface DiagramCanvasProps {
@@ -42,7 +42,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
     const [draggingComponent, setDraggingComponent] = useState<string | null>(null);
     const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
     const [selectedComponent, setSelectedComponent] = useState<string | null>(null);
-    const [drawingLine, setDrawingLine] = useState<{ fromX: number; fromY: number } | null>(null);
+    const [drawingLine, setDrawingLine] = useState<Point[]>([]);
     const [currentMousePos, setCurrentMousePos] = useState({ x: 0, y: 0 });
     const [lastTouchDistance, setLastTouchDistance] = useState<number | null>(null);
 
@@ -82,19 +82,10 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
       const y = (e.clientY - rect.top - pan.y) / zoom;
 
       if (currentTool === "draw") {
-        if (!drawingLine) {
-          setDrawingLine({ fromX: x, fromY: y });
+        if (drawingLine.length === 0) {
+          setDrawingLine([{ x, y }]);
         } else {
-          const newConnection: Connection = {
-            id: `connection-${Date.now()}`,
-            fromX: drawingLine.fromX,
-            fromY: drawingLine.fromY,
-            toX: x,
-            toY: y,
-            color: selectedColor,
-          };
-          onAddConnection(newConnection);
-          setDrawingLine(null);
+          setDrawingLine([...drawingLine, { x, y }]);
         }
         return;
       }
@@ -124,8 +115,15 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
 
       if (currentTool === "delete") {
         const clickedConnection = connections.find((conn) => {
-          const distance = distanceToLine(x, y, conn.fromX, conn.fromY, conn.toX, conn.toY);
-          return distance < 10 / zoom;
+          for (let i = 0; i < conn.points.length - 1; i++) {
+            const distance = distanceToLine(
+              x, y,
+              conn.points[i].x, conn.points[i].y,
+              conn.points[i + 1].x, conn.points[i + 1].y
+            );
+            if (distance < 10 / zoom) return true;
+          }
+          return false;
         });
 
         if (clickedConnection) {
@@ -163,6 +161,28 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
       setDraggingComponent(null);
     };
 
+    const handleDoubleClick = (e: React.MouseEvent) => {
+      if (currentTool !== "draw" || drawingLine.length < 1) return;
+
+      const rect = ref && 'current' in ref ? ref.current?.getBoundingClientRect() : null;
+      if (!rect) return;
+
+      const x = (e.clientX - rect.left - pan.x) / zoom;
+      const y = (e.clientY - rect.top - pan.y) / zoom;
+
+      const finalPoints = [...drawingLine, { x, y }];
+      
+      if (finalPoints.length >= 2) {
+        const newConnection: Connection = {
+          id: `connection-${Date.now()}`,
+          points: finalPoints,
+          color: selectedColor,
+        };
+        onAddConnection(newConnection);
+      }
+      setDrawingLine([]);
+    };
+
     const getTouchDistance = (touches: React.TouchList) => {
       if (touches.length < 2) return null;
       const dx = touches[0].clientX - touches[1].clientX;
@@ -188,19 +208,10 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
         const y = (touch.clientY - rect.top - pan.y) / zoom;
 
         if (currentTool === "draw") {
-          if (!drawingLine) {
-            setDrawingLine({ fromX: x, fromY: y });
+          if (drawingLine.length === 0) {
+            setDrawingLine([{ x, y }]);
           } else {
-            const newConnection: Connection = {
-              id: `connection-${Date.now()}`,
-              fromX: drawingLine.fromX,
-              fromY: drawingLine.fromY,
-              toX: x,
-              toY: y,
-              color: selectedColor,
-            };
-            onAddConnection(newConnection);
-            setDrawingLine(null);
+            setDrawingLine([...drawingLine, { x, y }]);
           }
           return;
         }
@@ -232,8 +243,15 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
 
         if (currentTool === "delete") {
           const clickedConnection = connections.find((conn) => {
-            const distance = distanceToLine(x, y, conn.fromX, conn.fromY, conn.toX, conn.toY);
-            return distance < 10 / zoom;
+            for (let i = 0; i < conn.points.length - 1; i++) {
+              const distance = distanceToLine(
+                x, y,
+                conn.points[i].x, conn.points[i].y,
+                conn.points[i + 1].x, conn.points[i + 1].y
+              );
+              if (distance < 10 / zoom) return true;
+            }
+            return false;
           });
 
           if (clickedConnection) {
@@ -329,7 +347,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
-          setDrawingLine(null);
+          setDrawingLine([]);
           setSelectedComponent(null);
         }
         if (e.key === "Delete" && selectedComponent) {
@@ -378,6 +396,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
+          onDoubleClick={handleDoubleClick}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
@@ -392,36 +411,57 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
               zIndex: 10,
             }}
           >
-            {connections.map((conn) => (
-              <line
-                key={conn.id}
-                x1={conn.fromX * zoom + pan.x}
-                y1={conn.fromY * zoom + pan.y}
-                x2={conn.toX * zoom + pan.x}
-                y2={conn.toY * zoom + pan.y}
-                stroke={conn.color}
-                strokeWidth={3 * zoom}
-                strokeLinecap="round"
-                className={currentTool === "delete" ? "pointer-events-auto cursor-pointer" : ""}
-                style={{ pointerEvents: currentTool === "delete" ? "auto" : "none" }}
-                data-testid={`connection-${conn.id}`}
-              />
-            ))}
+            {connections.map((conn) => {
+              const points = conn.points
+                .map((p) => `${p.x * zoom + pan.x},${p.y * zoom + pan.y}`)
+                .join(" ");
+              
+              return (
+                <polyline
+                  key={conn.id}
+                  points={points}
+                  stroke={conn.color}
+                  strokeWidth={3 * zoom}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                  className={currentTool === "delete" ? "pointer-events-auto cursor-pointer" : ""}
+                  style={{ pointerEvents: currentTool === "delete" ? "auto" : "none" }}
+                  data-testid={`connection-${conn.id}`}
+                />
+              );
+            })}
 
-            {drawingLine && (
-              <line
-                x1={drawingLine.fromX * zoom + pan.x}
-                y1={drawingLine.fromY * zoom + pan.y}
-                x2={currentMousePos.x * zoom + pan.x}
-                y2={currentMousePos.y * zoom + pan.y}
-                stroke={selectedColor}
-                strokeWidth={3 * zoom}
-                strokeDasharray="5,5"
-                strokeLinecap="round"
-                style={{ pointerEvents: "none" }}
-                data-testid="line-preview"
-                data-exclude-from-export
-              />
+            {drawingLine.length > 0 && (
+              <>
+                {drawingLine.length > 1 && (
+                  <polyline
+                    points={drawingLine
+                      .map((p) => `${p.x * zoom + pan.x},${p.y * zoom + pan.y}`)
+                      .join(" ")}
+                    stroke={selectedColor}
+                    strokeWidth={3 * zoom}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                    style={{ pointerEvents: "none" }}
+                    data-exclude-from-export
+                  />
+                )}
+                <line
+                  x1={drawingLine[drawingLine.length - 1].x * zoom + pan.x}
+                  y1={drawingLine[drawingLine.length - 1].y * zoom + pan.y}
+                  x2={currentMousePos.x * zoom + pan.x}
+                  y2={currentMousePos.y * zoom + pan.y}
+                  stroke={selectedColor}
+                  strokeWidth={3 * zoom}
+                  strokeDasharray="5,5"
+                  strokeLinecap="round"
+                  style={{ pointerEvents: "none" }}
+                  data-testid="line-preview"
+                  data-exclude-from-export
+                />
+              </>
             )}
           </svg>
 

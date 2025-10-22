@@ -17,13 +17,18 @@ export const insertComponentSchema = componentSchema.omit({ id: true });
 export type Component = z.infer<typeof componentSchema>;
 export type InsertComponent = z.infer<typeof insertComponentSchema>;
 
+// Point schema for connection vertices
+export const pointSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+});
+
+export type Point = z.infer<typeof pointSchema>;
+
 // Connection/Line schema for wires between components
 export const connectionSchema = z.object({
   id: z.string(),
-  fromX: z.number(),
-  fromY: z.number(),
-  toX: z.number(),
-  toY: z.number(),
+  points: z.array(pointSchema).min(2),
   color: z.string(),
 });
 
