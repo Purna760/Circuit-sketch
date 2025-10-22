@@ -17,6 +17,7 @@ interface ToolbarProps {
   onToolChange: (tool: Tool) => void;
   selectedColor: string;
   onColorChange: (color: string) => void;
+  selectedConnection: string | null;
   onDownload: () => void;
   onUndo?: () => void;
   onRedo?: () => void;
@@ -29,6 +30,7 @@ export function Toolbar({
   onToolChange,
   selectedColor,
   onColorChange,
+  selectedConnection,
   onDownload,
   onUndo,
   onRedo,
@@ -97,7 +99,7 @@ export function Toolbar({
           <span className="hidden sm:inline">Draw Line</span>
         </Button>
 
-        {currentTool === "draw" && (
+        {(currentTool === "draw" || selectedConnection) && (
           <ColorPicker
             selectedColor={selectedColor}
             onColorChange={onColorChange}
@@ -133,6 +135,13 @@ export function Toolbar({
         <Badge variant="secondary" className="absolute left-1/2 top-16 -translate-x-1/2" data-testid="badge-draw-mode">
           <div className="mr-1.5 h-2 w-2 rounded-full bg-chart-2" />
           Line Drawing Mode Active
+        </Badge>
+      )}
+      
+      {selectedConnection && currentTool === "select" && (
+        <Badge variant="secondary" className="absolute left-1/2 top-16 -translate-x-1/2" data-testid="badge-line-selected">
+          <div className="mr-1.5 h-2 w-2 rounded-full bg-primary" />
+          Line Selected - Change Color
         </Badge>
       )}
     </header>
