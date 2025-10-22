@@ -107,6 +107,7 @@ export default function DiagramMaker() {
       y,
       width: 120,
       height: 120,
+      rotation: 0,
     };
     setComponents([...components, newComponent]);
   };

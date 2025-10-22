@@ -9,6 +9,7 @@ export const componentSchema = z.object({
   y: z.number(),
   width: z.number(),
   height: z.number(),
+  rotation: z.number().default(0),
 });
 
 export const insertComponentSchema = componentSchema.omit({ id: true });

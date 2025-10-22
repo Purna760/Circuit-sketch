@@ -1,6 +1,6 @@
 import { forwardRef, useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, Minus, Maximize2 } from "lucide-react";
+import { Plus, Minus, Maximize2, RotateCw, RotateCcw } from "lucide-react";
 import type { Component, Connection, ComponentTemplate } from "@shared/schema";
 import type { Tool } from "@/pages/DiagramMaker";
 
@@ -424,94 +424,132 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
             )}
           </svg>
 
-          {components.map((comp) => (
-            <div
-              key={comp.id}
-              style={{
-                position: "absolute",
-                left: `${comp.x * zoom + pan.x}px`,
-                top: `${comp.y * zoom + pan.y}px`,
-                width: `${comp.width * zoom}px`,
-                height: `${comp.height * zoom}px`,
-                transform: draggingComponent === comp.id ? "scale(1.05)" : "scale(1)",
-                transition: draggingComponent === comp.id ? "none" : "transform 0.1s",
-                pointerEvents: currentTool === "draw" ? "none" : "auto",
-              }}
-              className={`rounded-lg border-2 bg-card shadow-md overflow-hidden ${
-                selectedComponent === comp.id
-                  ? "border-primary ring-2 ring-primary"
-                  : "border-border"
-              } ${currentTool === "delete" ? "cursor-not-allowed" : "cursor-move"}`}
-              data-testid={`component-${comp.id}`}
-            >
-              <img
-                src={comp.imageUrl}
-                alt={comp.name}
-                className="w-full h-full object-contain p-2 pointer-events-none"
-                draggable={false}
-              />
-              {selectedComponent === comp.id && currentTool === "select" && (
-                <>
-                  <div
-                    className="absolute top-0 right-0 w-4 h-4 bg-primary rounded-bl cursor-nwse-resize"
-                    style={{ transform: `scale(${1 / zoom})`, transformOrigin: "top right" }}
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                      const startX = e.clientX;
-                      const startY = e.clientY;
-                      const startWidth = comp.width;
-                      const startHeight = comp.height;
+          {components.map((comp) => {
+            const rotation = comp.rotation || 0;
+            const scaleFactor = draggingComponent === comp.id ? 1.05 : 1;
+            
+            return (
+              <div
+                key={comp.id}
+                style={{
+                  position: "absolute",
+                  left: `${comp.x * zoom + pan.x}px`,
+                  top: `${comp.y * zoom + pan.y}px`,
+                  width: `${comp.width * zoom}px`,
+                  height: `${comp.height * zoom}px`,
+                  transform: `rotate(${rotation}deg) scale(${scaleFactor})`,
+                  transformOrigin: "center center",
+                  transition: draggingComponent === comp.id ? "none" : "transform 0.1s",
+                  pointerEvents: currentTool === "draw" ? "none" : "auto",
+                }}
+                className={`rounded-lg border-2 bg-card shadow-md overflow-visible ${
+                  selectedComponent === comp.id
+                    ? "border-primary ring-2 ring-primary"
+                    : "border-border"
+                } ${currentTool === "delete" ? "cursor-not-allowed" : "cursor-move"}`}
+                data-testid={`component-${comp.id}`}
+              >
+                <img
+                  src={comp.imageUrl}
+                  alt={comp.name}
+                  className="w-full h-full object-contain p-2 pointer-events-none"
+                  draggable={false}
+                />
+                {selectedComponent === comp.id && currentTool === "select" && (
+                  <>
+                    <div
+                      className="absolute top-0 right-0 w-4 h-4 bg-primary rounded-bl cursor-nwse-resize"
+                      style={{ transform: `rotate(${-rotation}deg) scale(${1 / zoom})`, transformOrigin: "top right" }}
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                        const startX = e.clientX;
+                        const startY = e.clientY;
+                        const startWidth = comp.width;
+                        const startHeight = comp.height;
 
-                      const handleMouseMove = (moveE: MouseEvent) => {
-                        const deltaX = (moveE.clientX - startX) / zoom;
-                        const deltaY = (moveE.clientY - startY) / zoom;
-                        const newWidth = Math.max(50, startWidth + deltaX);
-                        const newHeight = Math.max(50, startHeight + deltaY);
-                        onUpdateComponent(comp.id, { width: newWidth, height: newHeight });
-                      };
+                        const handleMouseMove = (moveE: MouseEvent) => {
+                          const deltaX = (moveE.clientX - startX) / zoom;
+                          const deltaY = (moveE.clientY - startY) / zoom;
+                          const newWidth = Math.max(50, startWidth + deltaX);
+                          const newHeight = Math.max(50, startHeight + deltaY);
+                          onUpdateComponent(comp.id, { width: newWidth, height: newHeight });
+                        };
 
-                      const handleMouseUp = () => {
-                        document.removeEventListener("mousemove", handleMouseMove);
-                        document.removeEventListener("mouseup", handleMouseUp);
-                      };
+                        const handleMouseUp = () => {
+                          document.removeEventListener("mousemove", handleMouseMove);
+                          document.removeEventListener("mouseup", handleMouseUp);
+                        };
 
-                      document.addEventListener("mousemove", handleMouseMove);
-                      document.addEventListener("mouseup", handleMouseUp);
-                    }}
-                    data-testid={`resize-handle-${comp.id}`}
-                  />
-                  <div
-                    className="absolute bottom-0 right-0 w-4 h-4 bg-primary rounded-tl cursor-nwse-resize"
-                    style={{ transform: `scale(${1 / zoom})`, transformOrigin: "bottom right" }}
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                      const startX = e.clientX;
-                      const startY = e.clientY;
-                      const startWidth = comp.width;
-                      const startHeight = comp.height;
+                        document.addEventListener("mousemove", handleMouseMove);
+                        document.addEventListener("mouseup", handleMouseUp);
+                      }}
+                      data-testid={`resize-handle-${comp.id}`}
+                    />
+                    <div
+                      className="absolute bottom-0 right-0 w-4 h-4 bg-primary rounded-tl cursor-nwse-resize"
+                      style={{ transform: `rotate(${-rotation}deg) scale(${1 / zoom})`, transformOrigin: "bottom right" }}
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                        const startX = e.clientX;
+                        const startY = e.clientY;
+                        const startWidth = comp.width;
+                        const startHeight = comp.height;
 
-                      const handleMouseMove = (moveE: MouseEvent) => {
-                        const deltaX = (moveE.clientX - startX) / zoom;
-                        const deltaY = (moveE.clientY - startY) / zoom;
-                        const newWidth = Math.max(50, startWidth + deltaX);
-                        const newHeight = Math.max(50, startHeight + deltaY);
-                        onUpdateComponent(comp.id, { width: newWidth, height: newHeight });
-                      };
+                        const handleMouseMove = (moveE: MouseEvent) => {
+                          const deltaX = (moveE.clientX - startX) / zoom;
+                          const deltaY = (moveE.clientY - startY) / zoom;
+                          const newWidth = Math.max(50, startWidth + deltaX);
+                          const newHeight = Math.max(50, startHeight + deltaY);
+                          onUpdateComponent(comp.id, { width: newWidth, height: newHeight });
+                        };
 
-                      const handleMouseUp = () => {
-                        document.removeEventListener("mousemove", handleMouseMove);
-                        document.removeEventListener("mouseup", handleMouseUp);
-                      };
+                        const handleMouseUp = () => {
+                          document.removeEventListener("mousemove", handleMouseMove);
+                          document.removeEventListener("mouseup", handleMouseUp);
+                        };
 
-                      document.addEventListener("mousemove", handleMouseMove);
-                      document.addEventListener("mouseup", handleMouseUp);
-                    }}
-                    data-testid={`resize-handle-bottom-${comp.id}`}
-                  />
-                </>
-              )}
-            </div>
-          ))}
+                        document.addEventListener("mousemove", handleMouseMove);
+                        document.addEventListener("mouseup", handleMouseUp);
+                      }}
+                      data-testid={`resize-handle-bottom-${comp.id}`}
+                    />
+                    <div
+                      className="absolute top-1/2 left-0 flex gap-1"
+                      style={{
+                        transform: `translate(-100%, -50%) rotate(${-rotation}deg) scale(${1 / zoom})`,
+                        transformOrigin: "right center",
+                      }}
+                    >
+                      <Button
+                        variant="secondary"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onUpdateComponent(comp.id, { rotation: (rotation - 90) % 360 });
+                        }}
+                        data-testid={`button-rotate-ccw-${comp.id}`}
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onUpdateComponent(comp.id, { rotation: (rotation + 90) % 360 });
+                        }}
+                        data-testid={`button-rotate-cw-${comp.id}`}
+                      >
+                        <RotateCw className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         <div className="absolute bottom-4 right-4 flex flex-col gap-2">
