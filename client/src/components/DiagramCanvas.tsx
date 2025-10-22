@@ -10,10 +10,13 @@ interface DiagramCanvasProps {
   currentTool: Tool;
   selectedColor: string;
   templates: ComponentTemplate[];
+  selectedConnection: string | null;
+  onSelectedConnectionChange: (id: string | null) => void;
   onAddComponent: (template: ComponentTemplate, x: number, y: number) => void;
   onUpdateComponent: (id: string, updates: Partial<Component>) => void;
   onDeleteComponent: (id: string) => void;
   onAddConnection: (connection: Connection) => void;
+  onUpdateConnection: (id: string, updates: Partial<Connection>) => void;
   onDeleteConnection: (id: string) => void;
   onTouchDropTemplate?: (template: ComponentTemplate, clientX: number, clientY: number) => void;
 }
@@ -26,10 +29,13 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
       currentTool,
       selectedColor,
       templates,
+      selectedConnection,
+      onSelectedConnectionChange,
       onAddComponent,
       onUpdateComponent,
       onDeleteComponent,
       onAddConnection,
+      onUpdateConnection,
       onDeleteConnection,
       onTouchDropTemplate,
     },
@@ -104,6 +110,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
         } else {
           setDraggingComponent(clickedComponent.id);
           setSelectedComponent(clickedComponent.id);
+          onSelectedConnectionChange(null);
           setDragOffset({
             x: x - clickedComponent.x,
             y: y - clickedComponent.y,
@@ -111,6 +118,26 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
         }
       } else {
         setSelectedComponent(null);
+        
+        if (currentTool === "select") {
+          const clickedConnection = connections.find((conn) => {
+            for (let i = 0; i < conn.points.length - 1; i++) {
+              const distance = distanceToLine(
+                x, y,
+                conn.points[i].x, conn.points[i].y,
+                conn.points[i + 1].x, conn.points[i + 1].y
+              );
+              if (distance < 10 / zoom) return true;
+            }
+            return false;
+          });
+
+          if (clickedConnection) {
+            onSelectedConnectionChange(clickedConnection.id);
+          } else {
+            onSelectedConnectionChange(null);
+          }
+        }
       }
 
       if (currentTool === "delete") {
@@ -230,6 +257,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
           } else {
             setDraggingComponent(clickedComponent.id);
             setSelectedComponent(clickedComponent.id);
+            onSelectedConnectionChange(null);
             setDragOffset({
               x: x - clickedComponent.x,
               y: y - clickedComponent.y,
@@ -237,6 +265,27 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
           }
         } else {
           setSelectedComponent(null);
+          
+          if (currentTool === "select") {
+            const clickedConnection = connections.find((conn) => {
+              for (let i = 0; i < conn.points.length - 1; i++) {
+                const distance = distanceToLine(
+                  x, y,
+                  conn.points[i].x, conn.points[i].y,
+                  conn.points[i + 1].x, conn.points[i + 1].y
+                );
+                if (distance < 10 / zoom) return true;
+              }
+              return false;
+            });
+
+            if (clickedConnection) {
+              onSelectedConnectionChange(clickedConnection.id);
+            } else {
+              onSelectedConnectionChange(null);
+            }
+          }
+          
           setIsPanning(true);
           setPanStart({ x: touch.clientX - pan.x, y: touch.clientY - pan.y });
         }
@@ -349,16 +398,21 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
         if (e.key === "Escape") {
           setDrawingLine([]);
           setSelectedComponent(null);
+          onSelectedConnectionChange(null);
         }
         if (e.key === "Delete" && selectedComponent) {
           onDeleteComponent(selectedComponent);
           setSelectedComponent(null);
         }
+        if (e.key === "Delete" && selectedConnection) {
+          onDeleteConnection(selectedConnection);
+          onSelectedConnectionChange(null);
+        }
       };
 
       window.addEventListener("keydown", handleKeyDown);
       return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [selectedComponent, onDeleteComponent]);
+    }, [selectedComponent, selectedConnection, onDeleteComponent, onDeleteConnection, onSelectedConnectionChange]);
 
     useEffect(() => {
       if (!onTouchDropTemplate) return;
@@ -415,20 +469,35 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
               const points = conn.points
                 .map((p) => `${p.x * zoom + pan.x},${p.y * zoom + pan.y}`)
                 .join(" ");
+              const isSelected = selectedConnection === conn.id;
               
               return (
-                <polyline
-                  key={conn.id}
-                  points={points}
-                  stroke={conn.color}
-                  strokeWidth={3 * zoom}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  fill="none"
-                  className={currentTool === "delete" ? "pointer-events-auto cursor-pointer" : ""}
-                  style={{ pointerEvents: currentTool === "delete" ? "auto" : "none" }}
-                  data-testid={`connection-${conn.id}`}
-                />
+                <g key={conn.id}>
+                  {isSelected && (
+                    <polyline
+                      points={points}
+                      stroke="hsl(var(--primary))"
+                      strokeWidth={8 * zoom}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                      opacity="0.3"
+                      style={{ pointerEvents: "none" }}
+                      data-testid={`connection-highlight-${conn.id}`}
+                    />
+                  )}
+                  <polyline
+                    points={points}
+                    stroke={conn.color}
+                    strokeWidth={3 * zoom}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                    className={currentTool === "delete" ? "pointer-events-auto cursor-pointer" : ""}
+                    style={{ pointerEvents: currentTool === "delete" ? "auto" : "none" }}
+                    data-testid={`connection-${conn.id}`}
+                  />
+                </g>
               );
             })}
 
