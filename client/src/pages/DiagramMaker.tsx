@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -9,6 +9,11 @@ import type { Component, Connection, ComponentTemplate } from "@shared/schema";
 
 export type Tool = "select" | "draw" | "delete";
 
+interface HistoryState {
+  components: Component[];
+  connections: Connection[];
+}
+
 export default function DiagramMaker() {
   const [currentTool, setCurrentTool] = useState<Tool>("select");
   const [components, setComponents] = useState<Component[]>([]);
@@ -16,12 +21,84 @@ export default function DiagramMaker() {
   const [selectedColor, setSelectedColor] = useState("#ef4444");
   const [downloadDialogOpen, setDownloadDialogOpen] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
+  
+  const [undoStack, setUndoStack] = useState<HistoryState[]>([]);
+  const [redoStack, setRedoStack] = useState<HistoryState[]>([]);
+  const isUndoRedoAction = useRef(false);
 
   const { data: templates = [] } = useQuery<ComponentTemplate[]>({
     queryKey: ["/api/templates"],
   });
 
+  const saveToHistory = useCallback(() => {
+    setUndoStack(prev => [...prev, { 
+      components: structuredClone(components), 
+      connections: structuredClone(connections) 
+    }]);
+    if (!isUndoRedoAction.current) {
+      setRedoStack([]);
+    }
+  }, [components, connections]);
+
+  const undo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    
+    isUndoRedoAction.current = true;
+    const previousState = undoStack[undoStack.length - 1];
+    const newUndoStack = undoStack.slice(0, -1);
+    
+    setRedoStack(prev => [...prev, { 
+      components: structuredClone(components), 
+      connections: structuredClone(connections) 
+    }]);
+    setUndoStack(newUndoStack);
+    setComponents(structuredClone(previousState.components));
+    setConnections(structuredClone(previousState.connections));
+    
+    setTimeout(() => {
+      isUndoRedoAction.current = false;
+    }, 0);
+  }, [undoStack, components, connections]);
+
+  const redo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    
+    isUndoRedoAction.current = true;
+    const nextState = redoStack[redoStack.length - 1];
+    const newRedoStack = redoStack.slice(0, -1);
+    
+    setUndoStack(prev => [...prev, { 
+      components: structuredClone(components), 
+      connections: structuredClone(connections) 
+    }]);
+    setRedoStack(newRedoStack);
+    setComponents(structuredClone(nextState.components));
+    setConnections(structuredClone(nextState.connections));
+    
+    setTimeout(() => {
+      isUndoRedoAction.current = false;
+    }, 0);
+  }, [redoStack, components, connections]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+        e.preventDefault();
+        redo();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [undo, redo]);
+
   const addComponent = (template: ComponentTemplate, x: number, y: number) => {
+    if (!isUndoRedoAction.current) {
+      saveToHistory();
+    }
     const newComponent: Component = {
       id: `component-${Date.now()}-${Math.random()}`,
       name: template.name,
@@ -40,10 +117,16 @@ export default function DiagramMaker() {
   };
 
   const updateComponent = (id: string, updates: Partial<Component>) => {
+    if (!isUndoRedoAction.current) {
+      saveToHistory();
+    }
     setComponents(components.map(c => c.id === id ? { ...c, ...updates } : c));
   };
 
   const deleteComponent = (id: string) => {
+    if (!isUndoRedoAction.current) {
+      saveToHistory();
+    }
     setComponents(components.filter(c => c.id !== id));
     setConnections(connections.filter(conn => {
       const fromComp = components.find(c => 
@@ -59,10 +142,16 @@ export default function DiagramMaker() {
   };
 
   const addConnection = (connection: Connection) => {
+    if (!isUndoRedoAction.current) {
+      saveToHistory();
+    }
     setConnections([...connections, connection]);
   };
 
   const deleteConnection = (id: string) => {
+    if (!isUndoRedoAction.current) {
+      saveToHistory();
+    }
     setConnections(connections.filter(c => c.id !== id));
   };
 
@@ -83,6 +172,10 @@ export default function DiagramMaker() {
             selectedColor={selectedColor}
             onColorChange={setSelectedColor}
             onDownload={() => setDownloadDialogOpen(true)}
+            onUndo={undo}
+            onRedo={redo}
+            canUndo={undoStack.length > 0}
+            canRedo={redoStack.length > 0}
           />
           
           <DiagramCanvas

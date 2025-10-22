@@ -5,7 +5,9 @@ import {
   Pencil, 
   Trash2, 
   Download,
-  Zap
+  Zap,
+  Undo2,
+  Redo2
 } from "lucide-react";
 import { ColorPicker } from "./ColorPicker";
 import type { Tool } from "@/pages/DiagramMaker";
@@ -16,6 +18,10 @@ interface ToolbarProps {
   selectedColor: string;
   onColorChange: (color: string) => void;
   onDownload: () => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
 }
 
 export function Toolbar({
@@ -24,6 +30,10 @@ export function Toolbar({
   selectedColor,
   onColorChange,
   onDownload,
+  onUndo,
+  onRedo,
+  canUndo = false,
+  canRedo = false,
 }: ToolbarProps) {
   return (
     <header className="flex h-14 items-center justify-between border-b bg-card px-4">
@@ -35,6 +45,36 @@ export function Toolbar({
       </div>
 
       <div className="flex items-center gap-2">
+        {onUndo && onRedo && (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onUndo}
+              disabled={!canUndo}
+              data-testid="button-undo"
+              className="gap-2"
+            >
+              <Undo2 className="h-4 w-4" />
+              <span className="hidden sm:inline">Undo</span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onRedo}
+              disabled={!canRedo}
+              data-testid="button-redo"
+              className="gap-2"
+            >
+              <Redo2 className="h-4 w-4" />
+              <span className="hidden sm:inline">Redo</span>
+            </Button>
+
+            <div className="mx-2 h-6 w-px bg-border" />
+          </>
+        )}
+
         <Button
           variant={currentTool === "select" ? "default" : "ghost"}
           size="sm"
