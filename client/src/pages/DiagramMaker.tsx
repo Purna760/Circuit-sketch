@@ -96,6 +96,17 @@ export default function DiagramMaker() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [undo, redo]);
 
+  useEffect(() => {
+    if (selectedConnection) {
+      const connection = connections.find(c => c.id === selectedConnection);
+      if (connection) {
+        setSelectedColor(connection.color);
+      } else {
+        setSelectedConnection(null);
+      }
+    }
+  }, [selectedConnection, connections]);
+
   const addComponent = (template: ComponentTemplate, x: number, y: number) => {
     if (!isUndoRedoAction.current) {
       saveToHistory();
