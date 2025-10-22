@@ -390,6 +390,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
               width: "100%",
               height: "100%",
               pointerEvents: currentTool === "draw" ? "auto" : "none",
+              zIndex: 10,
             }}
           >
             {connections.map((conn) => (
@@ -538,6 +539,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                   transform: `translate(0, -50%) scale(${1 / zoom})`,
                   transformOrigin: "left center",
                   pointerEvents: "auto",
+                  zIndex: 20,
                 }}
               >
                 <Button
