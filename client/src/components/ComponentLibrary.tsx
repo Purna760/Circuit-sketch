@@ -81,19 +81,39 @@ export function ComponentLibrary({ onSelectTemplate }: ComponentLibraryProps) {
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
-    if (!file.type.startsWith("image/")) {
-      toast({
-        title: "Invalid file type",
-        description: "Please upload an image file",
-        variant: "destructive",
-      });
-      return;
+    const imageFiles: File[] = [];
+    const invalidFiles: string[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (file.type.startsWith("image/")) {
+        imageFiles.push(file);
+      } else {
+        invalidFiles.push(file.name);
+      }
     }
 
-    uploadMutation.mutate(file);
+    if (invalidFiles.length > 0) {
+      toast({
+        title: "Invalid file types",
+        description: `${invalidFiles.length} file(s) skipped - only images are allowed`,
+        variant: "destructive",
+      });
+    }
+
+    if (imageFiles.length > 0) {
+      for (const file of imageFiles) {
+        uploadMutation.mutate(file);
+      }
+
+      toast({
+        title: "Uploading components",
+        description: `Uploading ${imageFiles.length} image(s)...`,
+      });
+    }
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -195,12 +215,13 @@ export function ComponentLibrary({ onSelectTemplate }: ComponentLibraryProps) {
           {uploadMutation.isPending ? "Uploading..." : "Upload Component"}
         </p>
         <p className="text-xs text-muted-foreground">
-          Click or drag image here
+          Click to select one or more images
         </p>
         <input
           ref={fileInputRef}
           type="file"
           accept="image/*"
+          multiple
           onChange={handleFileUpload}
           className="hidden"
           data-testid="input-file-upload"
