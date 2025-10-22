@@ -42,7 +42,9 @@ export function DownloadDialog({ open, onOpenChange, canvasRef }: DownloadDialog
         logging: false,
         useCORS: true,
         allowTaint: true,
-        foreignObjectRendering: true,
+        ignoreElements: (element) => {
+          return element.hasAttribute('data-exclude-from-export');
+        },
       });
 
       canvas.toBlob((blob) => {

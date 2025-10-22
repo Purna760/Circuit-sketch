@@ -44,7 +44,6 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
     const [selectedComponent, setSelectedComponent] = useState<string | null>(null);
     const [drawingLine, setDrawingLine] = useState<{ fromX: number; fromY: number } | null>(null);
     const [currentMousePos, setCurrentMousePos] = useState({ x: 0, y: 0 });
-    const canvasContainerRef = useRef<HTMLDivElement>(null);
     const [lastTouchDistance, setLastTouchDistance] = useState<number | null>(null);
 
     const handleZoomIn = () => setZoom(Math.min(zoom + 0.1, 2));
@@ -60,7 +59,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
       if (!data) return;
 
       const template: ComponentTemplate = JSON.parse(data);
-      const rect = canvasContainerRef.current?.getBoundingClientRect();
+      const rect = ref && 'current' in ref ? ref.current?.getBoundingClientRect() : null;
       if (!rect) return;
 
       const x = (e.clientX - rect.left - pan.x) / zoom;
@@ -76,7 +75,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
         return;
       }
 
-      const rect = canvasContainerRef.current?.getBoundingClientRect();
+      const rect = ref && 'current' in ref ? ref.current?.getBoundingClientRect() : null;
       if (!rect) return;
 
       const x = (e.clientX - rect.left - pan.x) / zoom;
@@ -136,7 +135,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
     };
 
     const handleMouseMove = (e: React.MouseEvent) => {
-      const rect = canvasContainerRef.current?.getBoundingClientRect();
+      const rect = ref && 'current' in ref ? ref.current?.getBoundingClientRect() : null;
       if (!rect) return;
 
       const x = (e.clientX - rect.left - pan.x) / zoom;
@@ -182,7 +181,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
 
       if (e.touches.length === 1) {
         const touch = e.touches[0];
-        const rect = canvasContainerRef.current?.getBoundingClientRect();
+        const rect = ref && 'current' in ref ? ref.current?.getBoundingClientRect() : null;
         if (!rect) return;
 
         const x = (touch.clientX - rect.left - pan.x) / zoom;
@@ -259,7 +258,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
 
       if (e.touches.length === 1) {
         const touch = e.touches[0];
-        const rect = canvasContainerRef.current?.getBoundingClientRect();
+        const rect = ref && 'current' in ref ? ref.current?.getBoundingClientRect() : null;
         if (!rect) return;
 
         const x = (touch.clientX - rect.left - pan.x) / zoom;
@@ -347,7 +346,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
       if (!onTouchDropTemplate) return;
 
       const handleTouchDrop = (template: ComponentTemplate, clientX: number, clientY: number) => {
-        const rect = canvasContainerRef.current?.getBoundingClientRect();
+        const rect = ref && 'current' in ref ? ref.current?.getBoundingClientRect() : null;
         if (!rect) return;
 
         const x = (clientX - rect.left - pan.x) / zoom;
@@ -366,7 +365,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
     return (
       <div className="relative flex-1 bg-background overflow-hidden">
         <div
-          ref={canvasContainerRef}
+          ref={ref}
           className="h-full w-full cursor-crosshair"
           style={{
             backgroundImage: `radial-gradient(circle, hsl(var(--border)) 1px, transparent 1px)`,
@@ -384,83 +383,82 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
           onTouchEnd={handleTouchEnd}
           data-testid="canvas-workspace"
         >
-          <div ref={ref} className="absolute inset-0" style={{ pointerEvents: "none" }}>
-            <svg
-              className="absolute inset-0"
-              style={{
-                width: "100%",
-                height: "100%",
-                pointerEvents: currentTool === "draw" ? "auto" : "none",
-                zIndex: 10,
-              }}
-            >
-              {connections.map((conn) => (
-                <line
-                  key={conn.id}
-                  x1={conn.fromX * zoom + pan.x}
-                  y1={conn.fromY * zoom + pan.y}
-                  x2={conn.toX * zoom + pan.x}
-                  y2={conn.toY * zoom + pan.y}
-                  stroke={conn.color}
-                  strokeWidth={3 * zoom}
-                  strokeLinecap="round"
-                  className={currentTool === "delete" ? "pointer-events-auto cursor-pointer" : ""}
-                  style={{ pointerEvents: currentTool === "delete" ? "auto" : "none" }}
-                  data-testid={`connection-${conn.id}`}
-                />
-              ))}
+          <svg
+            className="absolute inset-0"
+            style={{
+              width: "100%",
+              height: "100%",
+              pointerEvents: currentTool === "draw" ? "auto" : "none",
+              zIndex: 10,
+            }}
+          >
+            {connections.map((conn) => (
+              <line
+                key={conn.id}
+                x1={conn.fromX * zoom + pan.x}
+                y1={conn.fromY * zoom + pan.y}
+                x2={conn.toX * zoom + pan.x}
+                y2={conn.toY * zoom + pan.y}
+                stroke={conn.color}
+                strokeWidth={3 * zoom}
+                strokeLinecap="round"
+                className={currentTool === "delete" ? "pointer-events-auto cursor-pointer" : ""}
+                style={{ pointerEvents: currentTool === "delete" ? "auto" : "none" }}
+                data-testid={`connection-${conn.id}`}
+              />
+            ))}
 
-              {drawingLine && (
-                <line
-                  x1={drawingLine.fromX * zoom + pan.x}
-                  y1={drawingLine.fromY * zoom + pan.y}
-                  x2={currentMousePos.x * zoom + pan.x}
-                  y2={currentMousePos.y * zoom + pan.y}
-                  stroke={selectedColor}
-                  strokeWidth={3 * zoom}
-                  strokeDasharray="5,5"
-                  strokeLinecap="round"
-                  style={{ pointerEvents: "none" }}
-                  data-testid="line-preview"
-                />
-              )}
-            </svg>
+            {drawingLine && (
+              <line
+                x1={drawingLine.fromX * zoom + pan.x}
+                y1={drawingLine.fromY * zoom + pan.y}
+                x2={currentMousePos.x * zoom + pan.x}
+                y2={currentMousePos.y * zoom + pan.y}
+                stroke={selectedColor}
+                strokeWidth={3 * zoom}
+                strokeDasharray="5,5"
+                strokeLinecap="round"
+                style={{ pointerEvents: "none" }}
+                data-testid="line-preview"
+                data-exclude-from-export
+              />
+            )}
+          </svg>
 
-            {components.map((comp) => {
-              const rotation = comp.rotation || 0;
-              const scaleFactor = draggingComponent === comp.id ? 1.05 : 1;
-              
-              return (
-                <div
-                  key={comp.id}
-                  style={{
-                    position: "absolute",
-                    left: `${comp.x * zoom + pan.x}px`,
-                    top: `${comp.y * zoom + pan.y}px`,
-                    width: `${comp.width * zoom}px`,
-                    height: `${comp.height * zoom}px`,
-                    transform: `rotate(${rotation}deg) scale(${scaleFactor})`,
-                    transformOrigin: "center center",
-                    transition: draggingComponent === comp.id ? "none" : "transform 0.1s",
-                    pointerEvents: currentTool === "draw" ? "none" : "auto",
-                  }}
-                  className={`rounded-lg border-2 bg-card shadow-md overflow-visible ${
-                    selectedComponent === comp.id
-                      ? "border-primary ring-2 ring-primary"
-                      : "border-border"
-                  } ${currentTool === "delete" ? "cursor-not-allowed" : "cursor-move"}`}
-                  data-testid={`component-${comp.id}`}
-                >
-                  <img
-                    src={comp.imageUrl}
-                    alt={comp.name}
-                    className="w-full h-full object-contain p-2 pointer-events-none"
-                    draggable={false}
-                  />
-                </div>
-              );
-            })}
-          </div>
+          {components.map((comp) => {
+            const rotation = comp.rotation || 0;
+            const scaleFactor = draggingComponent === comp.id ? 1.05 : 1;
+            
+            return (
+              <div
+                key={comp.id}
+                style={{
+                  position: "absolute",
+                  left: `${comp.x * zoom + pan.x}px`,
+                  top: `${comp.y * zoom + pan.y}px`,
+                  width: `${comp.width * zoom}px`,
+                  height: `${comp.height * zoom}px`,
+                  transform: `rotate(${rotation}deg) scale(${scaleFactor})`,
+                  transformOrigin: "center center",
+                  transition: draggingComponent === comp.id ? "none" : "transform 0.1s",
+                  pointerEvents: currentTool === "draw" ? "none" : "auto",
+                }}
+                className={`rounded-lg border-2 bg-card shadow-md overflow-visible ${
+                  selectedComponent === comp.id
+                    ? "border-primary ring-2 ring-primary"
+                    : "border-border"
+                } ${currentTool === "delete" ? "cursor-not-allowed" : "cursor-move"}`}
+                data-testid={`component-${comp.id}`}
+              >
+                <img
+                  src={comp.imageUrl}
+                  alt={comp.name}
+                  className="w-full h-full object-contain p-2 pointer-events-none"
+                  draggable={false}
+                />
+              </div>
+            );
+          })}
 
           {components.map((comp) => {
             const rotation = comp.rotation || 0;
@@ -478,6 +476,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                     transformOrigin: "top right", 
                     pointerEvents: "auto" 
                   }}
+                  data-exclude-from-export
                   onMouseDown={(e) => {
                     e.stopPropagation();
                     const startX = e.clientX;
@@ -513,6 +512,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                     transformOrigin: "bottom right", 
                     pointerEvents: "auto" 
                   }}
+                  data-exclude-from-export
                   onMouseDown={(e) => {
                     e.stopPropagation();
                     const startX = e.clientX;
@@ -550,6 +550,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
                     pointerEvents: "auto",
                     zIndex: 20,
                   }}
+                  data-exclude-from-export
                 >
                   <Button
                     variant="secondary"
@@ -581,7 +582,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
           })}
         </div>
 
-        <div className="absolute bottom-4 right-4 flex flex-col gap-2">
+        <div className="absolute bottom-4 right-4 flex flex-col gap-2" data-exclude-from-export>
           <Button
             variant="secondary"
             size="icon"
@@ -608,7 +609,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
           </Button>
         </div>
 
-        <div className="absolute bottom-4 left-4 rounded-lg bg-card/90 backdrop-blur px-3 py-1.5 text-xs font-mono text-muted-foreground border">
+        <div className="absolute bottom-4 left-4 rounded-lg bg-card/90 backdrop-blur px-3 py-1.5 text-xs font-mono text-muted-foreground border" data-exclude-from-export>
           {Math.round(currentMousePos.x)}, {Math.round(currentMousePos.y)} | {Math.round(zoom * 100)}%
         </div>
       </div>
