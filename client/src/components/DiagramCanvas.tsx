@@ -364,7 +364,7 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
     }, [onTouchDropTemplate, onAddComponent, pan, zoom]);
 
     return (
-      <div className="relative flex-1 bg-background overflow-hidden" ref={ref}>
+      <div className="relative flex-1 bg-background overflow-hidden">
         <div
           ref={canvasContainerRef}
           className="h-full w-full cursor-crosshair"
@@ -384,189 +384,199 @@ export const DiagramCanvas = forwardRef<HTMLDivElement, DiagramCanvasProps>(
           onTouchEnd={handleTouchEnd}
           data-testid="canvas-workspace"
         >
-          <svg
-            className="absolute inset-0"
-            style={{
-              width: "100%",
-              height: "100%",
-              pointerEvents: currentTool === "draw" ? "auto" : "none",
-              zIndex: 10,
-            }}
-          >
-            {connections.map((conn) => (
-              <line
-                key={conn.id}
-                x1={conn.fromX * zoom + pan.x}
-                y1={conn.fromY * zoom + pan.y}
-                x2={conn.toX * zoom + pan.x}
-                y2={conn.toY * zoom + pan.y}
-                stroke={conn.color}
-                strokeWidth={3 * zoom}
-                strokeLinecap="round"
-                className={currentTool === "delete" ? "pointer-events-auto cursor-pointer" : ""}
-                style={{ pointerEvents: currentTool === "delete" ? "auto" : "none" }}
-                data-testid={`connection-${conn.id}`}
-              />
-            ))}
-
-            {drawingLine && (
-              <line
-                x1={drawingLine.fromX * zoom + pan.x}
-                y1={drawingLine.fromY * zoom + pan.y}
-                x2={currentMousePos.x * zoom + pan.x}
-                y2={currentMousePos.y * zoom + pan.y}
-                stroke={selectedColor}
-                strokeWidth={3 * zoom}
-                strokeDasharray="5,5"
-                strokeLinecap="round"
-                style={{ pointerEvents: "none" }}
-                data-testid="line-preview"
-              />
-            )}
-          </svg>
-
-          {components.map((comp) => {
-            const rotation = comp.rotation || 0;
-            const scaleFactor = draggingComponent === comp.id ? 1.05 : 1;
-            
-            return (
-              <div
-                key={comp.id}
-                style={{
-                  position: "absolute",
-                  left: `${comp.x * zoom + pan.x}px`,
-                  top: `${comp.y * zoom + pan.y}px`,
-                  width: `${comp.width * zoom}px`,
-                  height: `${comp.height * zoom}px`,
-                  transform: `rotate(${rotation}deg) scale(${scaleFactor})`,
-                  transformOrigin: "center center",
-                  transition: draggingComponent === comp.id ? "none" : "transform 0.1s",
-                  pointerEvents: currentTool === "draw" ? "none" : "auto",
-                }}
-                className={`rounded-lg border-2 bg-card shadow-md overflow-visible ${
-                  selectedComponent === comp.id
-                    ? "border-primary ring-2 ring-primary"
-                    : "border-border"
-                } ${currentTool === "delete" ? "cursor-not-allowed" : "cursor-move"}`}
-                data-testid={`component-${comp.id}`}
-              >
-                <img
-                  src={comp.imageUrl}
-                  alt={comp.name}
-                  className="w-full h-full object-contain p-2 pointer-events-none"
-                  draggable={false}
+          <div ref={ref} className="absolute inset-0" style={{ pointerEvents: "none" }}>
+            <svg
+              className="absolute inset-0"
+              style={{
+                width: "100%",
+                height: "100%",
+                pointerEvents: currentTool === "draw" ? "auto" : "none",
+                zIndex: 10,
+              }}
+            >
+              {connections.map((conn) => (
+                <line
+                  key={conn.id}
+                  x1={conn.fromX * zoom + pan.x}
+                  y1={conn.fromY * zoom + pan.y}
+                  x2={conn.toX * zoom + pan.x}
+                  y2={conn.toY * zoom + pan.y}
+                  stroke={conn.color}
+                  strokeWidth={3 * zoom}
+                  strokeLinecap="round"
+                  className={currentTool === "delete" ? "pointer-events-auto cursor-pointer" : ""}
+                  style={{ pointerEvents: currentTool === "delete" ? "auto" : "none" }}
+                  data-testid={`connection-${conn.id}`}
                 />
-                {selectedComponent === comp.id && currentTool === "select" && (
-                  <>
-                    <div
-                      className="absolute top-0 right-0 w-4 h-4 bg-primary rounded-bl cursor-nwse-resize"
-                      style={{ transform: `rotate(${-rotation}deg) scale(${1 / zoom})`, transformOrigin: "top right", pointerEvents: "auto" }}
-                      onMouseDown={(e) => {
-                        e.stopPropagation();
-                        const startX = e.clientX;
-                        const startY = e.clientY;
-                        const startWidth = comp.width;
-                        const startHeight = comp.height;
+              ))}
 
-                        const handleMouseMove = (moveE: MouseEvent) => {
-                          const deltaX = (moveE.clientX - startX) / zoom;
-                          const deltaY = (moveE.clientY - startY) / zoom;
-                          const newWidth = Math.max(50, startWidth + deltaX);
-                          const newHeight = Math.max(50, startHeight + deltaY);
-                          onUpdateComponent(comp.id, { width: newWidth, height: newHeight });
-                        };
+              {drawingLine && (
+                <line
+                  x1={drawingLine.fromX * zoom + pan.x}
+                  y1={drawingLine.fromY * zoom + pan.y}
+                  x2={currentMousePos.x * zoom + pan.x}
+                  y2={currentMousePos.y * zoom + pan.y}
+                  stroke={selectedColor}
+                  strokeWidth={3 * zoom}
+                  strokeDasharray="5,5"
+                  strokeLinecap="round"
+                  style={{ pointerEvents: "none" }}
+                  data-testid="line-preview"
+                />
+              )}
+            </svg>
 
-                        const handleMouseUp = () => {
-                          document.removeEventListener("mousemove", handleMouseMove);
-                          document.removeEventListener("mouseup", handleMouseUp);
-                        };
-
-                        document.addEventListener("mousemove", handleMouseMove);
-                        document.addEventListener("mouseup", handleMouseUp);
-                      }}
-                      data-testid={`resize-handle-${comp.id}`}
-                    />
-                    <div
-                      className="absolute bottom-0 right-0 w-4 h-4 bg-primary rounded-tl cursor-nwse-resize"
-                      style={{ transform: `rotate(${-rotation}deg) scale(${1 / zoom})`, transformOrigin: "bottom right", pointerEvents: "auto" }}
-                      onMouseDown={(e) => {
-                        e.stopPropagation();
-                        const startX = e.clientX;
-                        const startY = e.clientY;
-                        const startWidth = comp.width;
-                        const startHeight = comp.height;
-
-                        const handleMouseMove = (moveE: MouseEvent) => {
-                          const deltaX = (moveE.clientX - startX) / zoom;
-                          const deltaY = (moveE.clientY - startY) / zoom;
-                          const newWidth = Math.max(50, startWidth + deltaX);
-                          const newHeight = Math.max(50, startHeight + deltaY);
-                          onUpdateComponent(comp.id, { width: newWidth, height: newHeight });
-                        };
-
-                        const handleMouseUp = () => {
-                          document.removeEventListener("mousemove", handleMouseMove);
-                          document.removeEventListener("mouseup", handleMouseUp);
-                        };
-
-                        document.addEventListener("mousemove", handleMouseMove);
-                        document.addEventListener("mouseup", handleMouseUp);
-                      }}
-                      data-testid={`resize-handle-bottom-${comp.id}`}
-                    />
-                  </>
-                )}
-              </div>
-            );
-          })}
+            {components.map((comp) => {
+              const rotation = comp.rotation || 0;
+              const scaleFactor = draggingComponent === comp.id ? 1.05 : 1;
+              
+              return (
+                <div
+                  key={comp.id}
+                  style={{
+                    position: "absolute",
+                    left: `${comp.x * zoom + pan.x}px`,
+                    top: `${comp.y * zoom + pan.y}px`,
+                    width: `${comp.width * zoom}px`,
+                    height: `${comp.height * zoom}px`,
+                    transform: `rotate(${rotation}deg) scale(${scaleFactor})`,
+                    transformOrigin: "center center",
+                    transition: draggingComponent === comp.id ? "none" : "transform 0.1s",
+                    pointerEvents: currentTool === "draw" ? "none" : "auto",
+                  }}
+                  className={`rounded-lg border-2 bg-card shadow-md overflow-visible ${
+                    selectedComponent === comp.id
+                      ? "border-primary ring-2 ring-primary"
+                      : "border-border"
+                  } ${currentTool === "delete" ? "cursor-not-allowed" : "cursor-move"}`}
+                  data-testid={`component-${comp.id}`}
+                >
+                  <img
+                    src={comp.imageUrl}
+                    alt={comp.name}
+                    className="w-full h-full object-contain p-2 pointer-events-none"
+                    draggable={false}
+                  />
+                </div>
+              );
+            })}
+          </div>
 
           {components.map((comp) => {
             const rotation = comp.rotation || 0;
             if (selectedComponent !== comp.id || currentTool !== "select") return null;
             
-            const centerX = comp.x + comp.width / 2;
-            const centerY = comp.y + comp.height / 2;
-            const buttonOffsetX = -70 / zoom;
-            
             return (
-              <div
-                key={`controls-${comp.id}`}
-                className="flex gap-1"
-                style={{
-                  position: "absolute",
-                  left: `${(centerX + buttonOffsetX) * zoom + pan.x}px`,
-                  top: `${centerY * zoom + pan.y}px`,
-                  transform: `translate(0, -50%) scale(${1 / zoom})`,
-                  transformOrigin: "left center",
-                  pointerEvents: "auto",
-                  zIndex: 20,
-                }}
-              >
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onUpdateComponent(comp.id, { rotation: (rotation - 90) % 360 });
+              <>
+                <div
+                  key={`resize-top-${comp.id}`}
+                  className="absolute w-4 h-4 bg-primary rounded-bl cursor-nwse-resize"
+                  style={{ 
+                    left: `${(comp.x + comp.width) * zoom + pan.x}px`,
+                    top: `${comp.y * zoom + pan.y}px`,
+                    transform: `rotate(${-rotation}deg) scale(${1 / zoom})`, 
+                    transformOrigin: "top right", 
+                    pointerEvents: "auto" 
                   }}
-                  data-testid={`button-rotate-ccw-${comp.id}`}
-                >
-                  <RotateCcw className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={(e) => {
+                  onMouseDown={(e) => {
                     e.stopPropagation();
-                    onUpdateComponent(comp.id, { rotation: (rotation + 90) % 360 });
+                    const startX = e.clientX;
+                    const startY = e.clientY;
+                    const startWidth = comp.width;
+                    const startHeight = comp.height;
+
+                    const handleMouseMove = (moveE: MouseEvent) => {
+                      const deltaX = (moveE.clientX - startX) / zoom;
+                      const deltaY = (moveE.clientY - startY) / zoom;
+                      const newWidth = Math.max(50, startWidth + deltaX);
+                      const newHeight = Math.max(50, startHeight + deltaY);
+                      onUpdateComponent(comp.id, { width: newWidth, height: newHeight });
+                    };
+
+                    const handleMouseUp = () => {
+                      document.removeEventListener("mousemove", handleMouseMove);
+                      document.removeEventListener("mouseup", handleMouseUp);
+                    };
+
+                    document.addEventListener("mousemove", handleMouseMove);
+                    document.addEventListener("mouseup", handleMouseUp);
                   }}
-                  data-testid={`button-rotate-cw-${comp.id}`}
+                  data-testid={`resize-handle-${comp.id}`}
+                />
+                <div
+                  key={`resize-bottom-${comp.id}`}
+                  className="absolute w-4 h-4 bg-primary rounded-tl cursor-nwse-resize"
+                  style={{ 
+                    left: `${(comp.x + comp.width) * zoom + pan.x}px`,
+                    top: `${(comp.y + comp.height) * zoom + pan.y}px`,
+                    transform: `rotate(${-rotation}deg) scale(${1 / zoom})`, 
+                    transformOrigin: "bottom right", 
+                    pointerEvents: "auto" 
+                  }}
+                  onMouseDown={(e) => {
+                    e.stopPropagation();
+                    const startX = e.clientX;
+                    const startY = e.clientY;
+                    const startWidth = comp.width;
+                    const startHeight = comp.height;
+
+                    const handleMouseMove = (moveE: MouseEvent) => {
+                      const deltaX = (moveE.clientX - startX) / zoom;
+                      const deltaY = (moveE.clientY - startY) / zoom;
+                      const newWidth = Math.max(50, startWidth + deltaX);
+                      const newHeight = Math.max(50, startHeight + deltaY);
+                      onUpdateComponent(comp.id, { width: newWidth, height: newHeight });
+                    };
+
+                    const handleMouseUp = () => {
+                      document.removeEventListener("mousemove", handleMouseMove);
+                      document.removeEventListener("mouseup", handleMouseUp);
+                    };
+
+                    document.addEventListener("mousemove", handleMouseMove);
+                    document.addEventListener("mouseup", handleMouseUp);
+                  }}
+                  data-testid={`resize-handle-bottom-${comp.id}`}
+                />
+                <div
+                  key={`controls-${comp.id}`}
+                  className="flex gap-1"
+                  style={{
+                    position: "absolute",
+                    left: `${(comp.x + comp.width / 2 - 70 / zoom) * zoom + pan.x}px`,
+                    top: `${(comp.y + comp.height / 2) * zoom + pan.y}px`,
+                    transform: `translate(0, -50%) scale(${1 / zoom})`,
+                    transformOrigin: "left center",
+                    pointerEvents: "auto",
+                    zIndex: 20,
+                  }}
                 >
-                  <RotateCw className="h-4 w-4" />
-                </Button>
-              </div>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onUpdateComponent(comp.id, { rotation: (rotation - 90) % 360 });
+                    }}
+                    data-testid={`button-rotate-ccw-${comp.id}`}
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onUpdateComponent(comp.id, { rotation: (rotation + 90) % 360 });
+                    }}
+                    data-testid={`button-rotate-cw-${comp.id}`}
+                  >
+                    <RotateCw className="h-4 w-4" />
+                  </Button>
+                </div>
+              </>
             );
           })}
         </div>
