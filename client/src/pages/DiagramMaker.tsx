@@ -19,6 +19,7 @@ export default function DiagramMaker() {
   const [components, setComponents] = useState<Component[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [selectedColor, setSelectedColor] = useState("#ef4444");
+  const [selectedConnection, setSelectedConnection] = useState<string | null>(null);
   const [downloadDialogOpen, setDownloadDialogOpen] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   
@@ -148,11 +149,25 @@ export default function DiagramMaker() {
     setConnections([...connections, connection]);
   };
 
+  const updateConnection = (id: string, updates: Partial<Connection>) => {
+    if (!isUndoRedoAction.current) {
+      saveToHistory();
+    }
+    setConnections(connections.map(c => c.id === id ? { ...c, ...updates } : c));
+  };
+
   const deleteConnection = (id: string) => {
     if (!isUndoRedoAction.current) {
       saveToHistory();
     }
     setConnections(connections.filter(c => c.id !== id));
+  };
+
+  const handleColorChange = (color: string) => {
+    setSelectedColor(color);
+    if (selectedConnection) {
+      updateConnection(selectedConnection, { color });
+    }
   };
 
   const style = {
@@ -170,7 +185,8 @@ export default function DiagramMaker() {
             currentTool={currentTool}
             onToolChange={setCurrentTool}
             selectedColor={selectedColor}
-            onColorChange={setSelectedColor}
+            onColorChange={handleColorChange}
+            selectedConnection={selectedConnection}
             onDownload={() => setDownloadDialogOpen(true)}
             onUndo={undo}
             onRedo={redo}
@@ -184,10 +200,13 @@ export default function DiagramMaker() {
             connections={connections}
             currentTool={currentTool}
             selectedColor={selectedColor}
+            selectedConnection={selectedConnection}
+            onSelectedConnectionChange={setSelectedConnection}
             onAddComponent={addComponent}
             onUpdateComponent={updateComponent}
             onDeleteComponent={deleteComponent}
             onAddConnection={addConnection}
+            onUpdateConnection={updateConnection}
             onDeleteConnection={deleteConnection}
             onTouchDropTemplate={handleTouchDrop}
             templates={templates}
