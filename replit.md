@@ -8,6 +8,12 @@ This application allows electronics enthusiasts, engineers, and students to crea
 
 ## Recent Changes
 
+- **October 23, 2025**: Removed database dependencies for Vercel deployment
+  - Removed drizzle.config.ts that was causing deployment errors
+  - App now runs completely with in-memory storage (no database required)
+  - Image upload configured for Vercel Blob storage in production
+  - All functionality preserved without database dependencies
+
 - **October 22, 2025**: Initial implementation
   - Created complete frontend with canvas workspace, component library, and line drawing
   - Implemented drag-and-drop component positioning
@@ -35,6 +41,7 @@ This application allows electronics enthusiasts, engineers, and students to crea
 - **Styling**: Shadcn UI components with custom design system
 - **Export**: html2canvas for diagram image generation
 - **Backend**: Express.js with Multer for file uploads
+- **Storage**: In-memory storage (no database) with Vercel Blob for images in production
 
 ## Project Structure
 
@@ -87,9 +94,62 @@ server/
 - `POST /api/upload` - Upload component image
 - Storage for component templates, components, and connections in memory
 
-## Next Steps
+## Deployment to Vercel
 
-- Backend implementation for file upload handling
-- Image storage and serving
-- Component/connection persistence APIs
-- Testing and polish
+### Prerequisites
+This app is configured to work on Vercel with image uploads. Follow these steps:
+
+### 1. Set Up Vercel Blob Storage
+
+**In your Vercel Dashboard:**
+1. Go to your project → **Storage** tab
+2. Click **Create** → **Blob Store**
+3. Choose a name (e.g., "circuit-diagram-images")
+4. Select environments: **Production**, **Preview**, and **Development**
+5. Click **Create**
+
+The `BLOB_READ_WRITE_TOKEN` environment variable will be automatically added to your project.
+
+### 2. Deploy
+
+```bash
+# Install Vercel CLI if you haven't
+npm i -g vercel
+
+# Deploy
+vercel --prod
+```
+
+### 3. Image Upload Behavior
+
+- **On Vercel (Production)**: Images are uploaded to Vercel Blob storage and persist permanently
+- **Local Development**: Images are saved to the `uploads/` folder temporarily
+
+### How It Works
+
+The app automatically detects the environment:
+- If `BLOB_READ_WRITE_TOKEN` is present → Uses Vercel Blob storage
+- Otherwise → Uses local file system (development only)
+
+### Important Notes
+
+- ✅ No database required - uses in-memory storage
+- ✅ Component templates reset on server restart (this is expected)
+- ✅ Uploaded images persist in Vercel Blob storage
+- ✅ All diagram functionality works without a database
+
+## Development
+
+### Local Setup
+```bash
+npm install
+npm run dev
+```
+
+The app will run on `http://localhost:5000` with local file storage.
+
+### Building for Production
+```bash
+npm run build
+npm start
+```
