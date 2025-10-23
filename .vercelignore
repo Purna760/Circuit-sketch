@@ -1,0 +1,10 @@
+node_modules
+.git
+.env
+.env.local
+uploads
+*.log
+.replit
+replit.nix
+replit.md
+design_guidelines.md
